@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=OpenVTS
+Comment=Open-source VTubing Studio with iPhone ARKit Tracking
+Exec=openvts
+Icon=openvts
+Terminal=false
+Type=Application
+Categories=AudioVideo;Video;Graphics;
+Keywords=vtuber;live2d;vrm;arkit;streaming;obs;
+StartupWMClass=OpenVTS

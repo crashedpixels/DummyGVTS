@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.venv/
+.build-venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# AppImage / Desktop Packaging
+*.AppImage
+OpenVTS.AppDir/
+*.dmg
+*.pkg.tar.*
+
+# Optional proprietary Live2D SDK (never commit)
+openvts/web/vendor/live2dcubismcore.min.js
+openvts/web/vendor/*.wasm
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
