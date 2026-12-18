@@ -48,8 +48,8 @@ export class Live2DRenderer {
     }
 
     await this._loadScript("/vendor/live2dcubismcore.min.js");
-    await this._loadScript("https://cdn.jsdelivr.net/npm/pixi.js@7.4.2/dist/pixi.min.js");
-    await this._loadScript("https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js");
+    await this._loadScript("/vendor/pixi/pixi.min.js");
+    await this._loadScript("/vendor/pixi-live2d-display/cubism4.min.js");
 
     this.app = new window.PIXI.Application({
       view: this.canvas,

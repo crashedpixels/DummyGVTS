@@ -10,3 +10,9 @@ Without it, OpenVTS still fully supports:
 - Multi-layer PNG/SVG/WebP 2D rigs (.ovts)
 - Custom 2D PNG puppets
 - 3D VRM models (.vrm)
+
+Bundled third-party libraries (MIT licensed, see LICENSE in each folder):
+- three/            Three.js r167 (build + GLTFLoader + BufferGeometryUtils)
+- three-vrm/        @pixiv/three-vrm 3.1.2
+- pixi/             PixiJS 7.4.2
+- pixi-live2d-display/  pixi-live2d-display 0.4.0 (Cubism 4 build)

@@ -16,9 +16,9 @@ export class Avatar3DRenderer {
   async init() {
     if (this.ready) return true;
     try {
-      const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.167.0/build/three.module.js");
-      const { GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.167.0/examples/jsm/loaders/GLTFLoader.js");
-      const { VRMLoaderPlugin } = await import("https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.2/lib/three-vrm.module.min.js");
+      const THREE = await import("three");
+      const { GLTFLoader } = await import("/vendor/three/addons/loaders/GLTFLoader.js");
+      const { VRMLoaderPlugin } = await import("/vendor/three-vrm/three-vrm.module.min.js");
 
       this.THREE = THREE;
       this.scene = new THREE.Scene();
@@ -39,7 +39,7 @@ export class Avatar3DRenderer {
       this.ready = true;
       return true;
     } catch (err) {
-      console.warn("[OpenVTS] 3D VRM libraries unavailable (offline?):", err);
+      console.warn("[OpenVTS] 3D VRM libraries failed to load:", err);
       return false;
     }
   }
@@ -47,7 +47,7 @@ export class Avatar3DRenderer {
   async loadVRMFromFile(file) {
     const ok = await this.init();
     if (!ok) {
-      throw new Error("Three.js / three-vrm could not be loaded (check internet connection).");
+      throw new Error("Three.js / three-vrm could not be loaded.");
     }
     const url = URL.createObjectURL(file);
     try {
