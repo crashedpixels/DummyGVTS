@@ -10,9 +10,11 @@ OpenVTS is an open-source native desktop VTubing application with a VTube Studio
 - **iPhone Face Tracking (52 ARKit Blendshapes)**:
   - **VTube Studio (iOS)** UDP protocol on port `21412`
   - **iFacialMocap** UDP protocol on port `49983`
+  - Also accepts **OpenSeeFace** (UDP `11573`), **VMC protocol** (UDP `39539`) and **Live Link Face** (UDP `11111`)
   - Adaptive **One-Euro Filter** for smooth, low-latency head & facial motion
 - **3D VRM + 2D Rigged Pipeline**:
   - Built-in **2D Rigged Kitsune Avatar** with spring-damper hair/ear physics (works offline)
+  - Note: the 3D VRM, Live2D and webcam (MediaPipe) features load their libraries from a CDN at runtime, so they need an internet connection
   - Custom **2D PNG Puppet** loader & **3D VRM** loader (`Three.js` + `@pixiv/three-vrm`)
 - **Cross-Platform Native + OBS Browser Source**:
   - Native desktop builds for **Linux (AppImage / Arch `makepkg`)**, **Windows (`.exe`)**, and **macOS (`.app` / `.dmg`)**

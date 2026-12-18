@@ -11,12 +11,15 @@ import struct
 import time
 from pathlib import Path
 from typing import Any, Dict, Set
+from urllib.parse import unquote
 
 from .tracking.receiver import TrackingReceiver, get_local_lan_ip
 from .tracking.simulator import FaceSimulator
 
 _WS_MAGIC = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 _WEB_DIR = Path(__file__).resolve().parent / "web"
+_MAX_WS_FRAME = 1 << 20  # 1 MiB: commands are small JSON messages
+_LAN_IP_TTL = 10.0
 
 
 def _encode_ws_text(text: str) -> bytes:
@@ -49,6 +52,8 @@ async def _read_ws_frame(reader: asyncio.StreamReader) -> tuple[int, bytes] | No
     elif length == 127:
         length = struct.unpack("!Q", await reader.readexactly(8))[0]
 
+    if length > _MAX_WS_FRAME:
+        return None
     mask_key = await reader.readexactly(4) if masked else b""
     data = bytearray(await reader.readexactly(length))
     if masked:
@@ -86,6 +91,8 @@ class OpenVTSServer:
         self._server: asyncio.AbstractServer | None = None
         self._loop_task: asyncio.Task | None = None
         self._running = False
+        self._lan_ip = "127.0.0.1"
+        self._lan_ip_at = 0.0
         self.shared_state: Dict[str, Any] = {
             "activeExpression": "neutral",
             "smoothing": 0.35,
@@ -117,6 +124,13 @@ class OpenVTSServer:
             self._server.close()
             await self._server.wait_closed()
 
+    def _cached_lan_ip(self) -> str:
+        now = time.monotonic()
+        if now - self._lan_ip_at > _LAN_IP_TTL:
+            self._lan_ip = get_local_lan_ip()
+            self._lan_ip_at = now
+        return self._lan_ip
+
     async def _broadcast_loop(self) -> None:
         interval = 1.0 / 60.0
         while self._running:
@@ -147,7 +161,7 @@ class OpenVTSServer:
                     "type": "tracking",
                     "frame": frame.to_dict(),
                     "status": {
-                        "lanIp": get_local_lan_ip(),
+                        "lanIp": self._cached_lan_ip(),
                         "vtsPort": self.receiver.vts_port,
                         "ifmPort": self.receiver.ifm_port,
                         "iphoneConnected": tracker_active,
@@ -170,15 +184,23 @@ class OpenVTSServer:
         if not self._clients:
             return
         packet = _encode_ws_text(text)
-        dead: list[asyncio.StreamWriter] = []
-        for writer in list(self._clients):
+        writers = list(self._clients)
+
+        async def _send(writer: asyncio.StreamWriter) -> bool:
             try:
                 writer.write(packet)
-                await writer.drain()
-            except (ConnectionError, RuntimeError):
-                dead.append(writer)
-        for writer in dead:
-            self._clients.discard(writer)
+                await asyncio.wait_for(writer.drain(), timeout=1.0)
+                return True
+            except (ConnectionError, RuntimeError, asyncio.TimeoutError):
+                return False
+
+        # Send to all clients concurrently so one slow client (e.g. a hidden
+        # OBS source) cannot stall the others; drop clients that time out.
+        results = await asyncio.gather(*(_send(w) for w in writers))
+        for writer, ok in zip(writers, results):
+            if not ok:
+                self._clients.discard(writer)
+                writer.close()
 
     async def _handle_connection(
         self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
@@ -207,14 +229,33 @@ class OpenVTSServer:
                 headers[k.strip().lower()] = v.strip()
 
         if path == "/ws" and headers.get("upgrade", "").lower() == "websocket":
+            if not self._origin_allowed(headers.get("origin")):
+                writer.write(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                await writer.drain()
+                writer.close()
+                return
             await self._handle_websocket(reader, writer, headers)
         else:
             await self._handle_http(writer, path)
 
+    def _origin_allowed(self, origin: str | None) -> bool:
+        """Block other websites from driving the local server via WebSocket.
+
+        Requests without an Origin (Qt WebEngine, OBS, native tools) and
+        requests from this server's own page are allowed.
+        """
+        if not origin:
+            return True
+        return origin in (
+            f"http://127.0.0.1:{self.http_port}",
+            f"http://localhost:{self.http_port}",
+        )
+
     async def _handle_http(self, writer: asyncio.StreamWriter, path: str) -> None:
+        path = unquote(path)
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
         target = (_WEB_DIR / rel).resolve()
-        if not str(target).startswith(str(_WEB_DIR.resolve())) or not target.is_file():
+        if not target.is_relative_to(_WEB_DIR.resolve()) or not target.is_file():
             resp = b"HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nNot Found"
             writer.write(resp)
             await writer.drain()
